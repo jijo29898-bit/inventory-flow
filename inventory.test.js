@@ -1,0 +1,10 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const I = require('./inventory');
+const blank = {items:[], movements:[]};
+const initial = () => I.addItem(blank,{sku:'box-1',name:'Carton',quantity:10,reorder:3});
+test('adds normalized SKU and opening movement',()=>{const s=initial();assert.equal(s.items[0].sku,'BOX-1');assert.equal(s.movements[0].balance,10);assert.equal(blank.items.length,0);});
+test('rejects duplicate SKUs and invalid quantities',()=>{assert.throws(()=>I.addItem(initial(),{sku:'box-1',name:'Another',quantity:0,reorder:0}),/exists/);assert.throws(()=>I.addItem(blank,{sku:'A',name:'A',quantity:-1,reorder:0}),/whole number/);});
+test('receives and issues stock with correct balances',()=>{const s=I.move(I.move(initial(),'BOX-1','IN',5),'BOX-1','OUT',12);assert.equal(s.items[0].quantity,3);assert.equal(s.movements.at(-1).balance,3);assert.deepEqual(I.metrics(s),{skus:1,units:3,low:1,movements:3});});
+test('rejects invalid and excessive stock movements',()=>{for(const q of [0,-1,1.2,11]) assert.throws(()=>I.move(initial(),'BOX-1','OUT',q));assert.throws(()=>I.move(initial(),'NO','IN',1));assert.throws(()=>I.move(initial(),'BOX-1','BAD',1));});
+test('escapes CSV quotes and spreadsheet formulas',()=>{assert.equal(I.csv([{name:'=1+1',sku:'A"B'}],['name','sku']),"name,sku\r\n\"'=1+1\",\"A\"\"B\"");});
